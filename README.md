@@ -31,7 +31,7 @@ The pipeline is orchestrated sequentially by `main.py` across four modular Pytho
             ▼
 ┌───────────────────────┐
 │       model.py        │ ──► Trains Keras Sequential Neural Network
-└───────────────────────┘     Evaluates using 0.35 probability threshold
+└───────────────────────┘     Evaluates using 0.20 probability threshold
             │
             ├──► Saves Tabular Metrics: ../output/csv/classification_report.csv
             ├──► Saves Confusion Matrix: ../output/graphs/confusion_matrix.png
@@ -179,7 +179,7 @@ Comparative boxplots analyzing the distribution of the four most discriminative 
 
 ![Neural Network Model Confusion Matrix](output/graphs/confusion_matrix.png)
 
-Confusion matrix heatmap evaluating neural network predictions on the held-out 20% test dataset (56,746 samples) at an optimized decision threshold of $T_{\text{risk}} = 0.35$. The model achieves 56,641 True Negatives and 68 True Positives (detecting 71.6% of unique fraud cases) while keeping False Positives constrained to 10 as shown in the above figure.
+Confusion matrix heatmap evaluating neural network predictions on the held-out 20% test dataset (56,746 samples) at an optimized decision threshold of $T_{\text{risk}} = 0.20$. The model achieves 56,641 True Negatives and 68 True Positives (detecting 71.6% of unique fraud cases) while keeping False Positives constrained to 10 as shown in the above figure.
 
 ---
 
