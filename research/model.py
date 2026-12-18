@@ -1,98 +1,336 @@
-# Building model using tensorflow and keras for the biometric DID system fraud detection project.
+# building and evaluating a neural network for fraud detection
 
 # importing libraries
-
 import os
+import json
+import numpy as np
 import pandas as pd
-import seaborn as sns
 import matplotlib.pyplot as plt
 import tensorflow as tf
-from keras.models import Sequential
-from keras.layers import Dense, Dropout
-from sklearn.metrics import classification_report, confusion_matrix
 
-def model_building(input_dim):
+from sklearn.metrics import (confusion_matrix, classification_report, precision_score, recall_score, f1_score, precision_recall_curve, average_precision_score)
 
-    """Constructing and compiling the Keras Sequential neural network model."""
 
-    model = Sequential([
-        Dense(32, activation='relu', input_shape=(input_dim,)),
-        Dropout(0.2),
-        Dense(16, activation='relu'),
-        Dense(1, activation='sigmoid')
+# Configurable experimental settings
+
+MINIMUM_PRECISION = 0.85
+
+CANDIDATE_THRESHOLDS = np.round(np.arange(0.10, 0.601, 0.05),2)
+
+
+def build_model(input_dim):
+
+    model = tf.keras.Sequential([
+        tf.keras.layers.Input(shape=(input_dim,)),
+
+        tf.keras.layers.Dense(32, activation="relu"),
+
+        tf.keras.layers.Dropout(0.2),
+
+        tf.keras.layers.Dense(16, activation="relu"),
+
+        tf.keras.layers.Dense(1, activation="sigmoid")
     ])
 
     model.compile(
-        optimizer='adam',
-        loss='binary_crossentropy',
-        metrics=['accuracy']
+        optimizer=tf.keras.optimizers.Adam(learning_rate=0.001),
+        loss="binary_crossentropy",
+        metrics=["accuracy"]
     )
+
     return model
 
-def model_training_and_evaluation(X_train, X_test, y_train, y_test, csv_dir = '../output/csv', graph_dir = '../output/graphs', model_dir = '../output/model')  :
-    """
-    Trains the neural network, saves classification report table,
-    confusion matrix heatmap, and the full trained .h5 model.
-    """
-    print("Model Training & Evaluation")
+
+def evaluate_thresholds(y_true, probabilities, thresholds):
+
+    results = []
+
+    y_true = np.asarray(y_true)
+    probabilities = np.asarray(probabilities).ravel()
+
+    for threshold in thresholds:
+
+        predictions = (probabilities >= threshold).astype("int32")
+
+        tn, fp, fn, tp = confusion_matrix(y_true, predictions, labels=[0, 1]).ravel()
+
+        precision = precision_score(y_true, predictions, zero_division=0)
+
+        recall = recall_score(y_true, predictions, zero_division=0)
+
+        f1 = f1_score(y_true, predictions, zero_division=0)
+
+        fpr = fp / (fp + tn) if (fp + tn) else 0
+        fnr = fn / (fn + tp) if (fn + tp) else 0
+
+        results.append({
+            "Threshold": threshold,
+            "TP": tp,
+            "TN": tn,
+            "FP": fp,
+            "FN": fn,
+            "Precision": precision,
+            "Recall": recall,
+            "F1_Score": f1,
+            "FPR": fpr,
+            "FNR": fnr
+        })
+
+    return pd.DataFrame(results)
+
+
+def select_threshold(validation_results):
+
+    eligible = validation_results[validation_results["Precision"] >= MINIMUM_PRECISION].copy()
+
+    if eligible.empty:
+        raise ValueError(
+            "No candidate threshold satisfies the minimum "
+            f"precision requirement of {MINIMUM_PRECISION:.2%}. "
+            "Review the validation results and adjust "
+            "MINIMUM_PRECISION before proceeding."
+        )
+
+    # Primary criterion: maximize recall.
+    # Tie-breakers: higher precision, then higher threshold.
+
+    eligible = eligible.sort_values(by=["Recall", "Precision", "Threshold"], ascending=[False, False, False])
+
+    selected_row = eligible.iloc[0]
+
+    return float(selected_row["Threshold"]), eligible
+
+
+def save_precision_recall_curve(y_true, probabilities, graph_dir):
+
+    precision, recall, _ = precision_recall_curve(y_true, probabilities)
+
+    average_precision = average_precision_score(y_true, probabilities)
+
+    plt.figure(figsize=(8, 6))
+
+    plt.plot(recall, precision, label=f"Average Precision = {average_precision:.4f}"
+    )
+
+    plt.xlabel("Recall")
+    plt.ylabel("Precision")
+    plt.title("Validation Precision-Recall Curve")
+    plt.legend()
+    plt.grid(alpha=0.3)
+    plt.tight_layout()
+
+    plt.savefig(os.path.join(graph_dir, "validation_precision_recall_curve.png"),dpi=300)
+
+    plt.close()
+
+    return average_precision
+
+
+def save_threshold_plot(results, graph_dir):
+
+    plt.figure(figsize=(9, 6))
+
+    plt.plot(results["Threshold"], results["Precision"], marker="o", label="Precision")
+
+    plt.plot(results["Threshold"], results["Recall"], marker="s", label="Recall")
+
+    plt.axhline(MINIMUM_PRECISION, linestyle="--", label="Minimum precision requirement")
+
+    plt.xlabel("Decision Threshold")
+    plt.ylabel("Score")
+    plt.title("Validation Precision and Recall by Threshold")
+    plt.legend()
+    plt.grid(alpha=0.3)
+    plt.tight_layout()
+
+    plt.savefig(os.path.join(graph_dir, "validation_threshold_tradeoff.png"),dpi=300)
+
+    plt.close()
+
+
+def model_training_and_evaluation(X_train, X_val, X_test, y_train, y_val, y_test, csv_dir, graph_dir, model_dir):
+
     os.makedirs(csv_dir, exist_ok=True)
     os.makedirs(graph_dir, exist_ok=True)
     os.makedirs(model_dir, exist_ok=True)
-    
-    # Building model
 
-    model = model_building(input_dim=X_train.shape[1])
+    # Reproducibility
 
-    # Training model
+    tf.keras.utils.set_random_seed(42)
+
+    print("\nBuilding neural network")
+
+    model = build_model(input_dim=X_train.shape[1])
+
+    model.summary()
+
+    print("\nTraining neural network")
 
     history = model.fit(
-        X_train, y_train,
+        X_train,
+        y_train,
         epochs=10,
         batch_size=2048,
-        validation_split=0.2,
+        validation_data=(X_val, y_val),
         verbose=1
     )
 
-    # Predicting test probabilities and labels
+    # Save training history.
 
-    y_pred = (model.predict(X_test) > 0.35).astype("int32")
+    history_df = pd.DataFrame(history.history)
+    history_df.insert(0,"Epoch", range(1, len(history_df) + 1))
 
-    # Generating & Saving Classification Report
+    history_df.to_csv(os.path.join(csv_dir, "training_history.csv"), index=False)
 
-    print("\nGenerating Tabular Classification Report")
-    report_dict = classification_report(y_test, y_pred, output_dict=True)
-    report_df = pd.DataFrame(report_dict).transpose()
-    report_df.loc['accuracy', 'support'] = len(y_test)
+    # Save training loss graph.
+    plt.figure(figsize=(8, 5))
 
-    report_df['precision'] = report_df['precision'].round(4)
-    report_df['recall'] = report_df['recall'].round(4)
-    report_df['f1-score'] = report_df['f1-score'].round(4)
-    report_df['support'] = report_df['support'].astype(int)
-    report_df.index.name = 'Class / Metric'
+    plt.plot(history.history["loss"], label="Training Loss")
 
-    report_csv_path = os.path.join(csv_dir, 'classification_report.csv')
-    report_df.to_csv(report_csv_path, index=True)
-    print(f"Classification Report saved as '{report_csv_path}'")
+    plt.plot(history.history["val_loss"], label="Validation Loss")
 
-    # Generating & Saving Confusion Matrix Plot
-
-    plt.figure(figsize=(6, 4))
-    cm = confusion_matrix(y_test, y_pred)
-    sns.heatmap(cm, annot=True, fmt='d', cmap='Blues')
-    plt.title('Confusion Matrix', fontsize=12, pad=15)
-    plt.xlabel('Predicted', fontsize=10, labelpad=10)
-    plt.ylabel('Actual', fontsize=10, labelpad=10)
-
-    cm_path = os.path.join(graph_dir, 'confusion_matrix.png')
+    plt.xlabel("Epoch")
+    plt.ylabel("Loss")
+    plt.title("Training and Validation Loss")
+    plt.legend()
+    plt.grid(alpha=0.3)
     plt.tight_layout()
-    plt.savefig(cm_path, bbox_inches='tight', pad_inches=0.3, dpi=300)
+
+    plt.savefig(os.path.join(graph_dir, "training_loss.png"), dpi=300)
+
     plt.close()
-    print(f"Confusion Matrix plot saved as '{cm_path}'")
 
-    # Save Trained Keras Model
+    # VALIDATION: threshold selection
 
-    model_save_path = os.path.join(model_dir, 'fraud_detection_model.h5')
-    model.save(model_save_path)
-    print(f"Trained Model saved as '{model_save_path}'\n")
+    print("\nGenerating validation probabilities")
 
-    return model, history
+    validation_probabilities = model.predict(X_val,verbose=0).ravel()
+
+    print("\nEvaluating candidate thresholds on validation data")
+
+    validation_results = evaluate_thresholds(y_val, validation_probabilities, CANDIDATE_THRESHOLDS)
+
+    validation_results.to_csv(os.path.join(csv_dir, "validation_threshold_comparison.csv"), index=False)
+
+    print("\nValidation Threshold Comparison:")
+    print(validation_results.to_string(index=False, float_format=lambda x: f"{x:.4f}"))
+
+    selected_threshold, eligible_results = select_threshold(validation_results)
+
+    print("\nThreshold Selection")
+    print(f"Minimum precision requirement: {MINIMUM_PRECISION:.2%}")
+    print(f"Selected threshold: {selected_threshold:.2f}")
+    print("Validation precision:",f"{eligible_results.iloc[0]['Precision']:.4f}")
+    print("Validation recall:", f"{eligible_results.iloc[0]['Recall']:.4f}")
+
+    # Save validation precision-recall analysis.
+
+    average_precision = save_precision_recall_curve(y_val, validation_probabilities, graph_dir)
+
+    save_threshold_plot(validation_results, graph_dir)
+
+    # Save selected threshold and selection rule.
+
+    threshold_info = {
+        "selection_dataset": "validation",
+        "selection_criterion": (
+            "maximum recall subject to minimum precision"
+        ),
+        "minimum_precision": MINIMUM_PRECISION,
+        "candidate_thresholds": CANDIDATE_THRESHOLDS.tolist(),
+        "selected_threshold": selected_threshold,
+        "validation_average_precision": float(average_precision)
+    }
+
+    with open(os.path.join(model_dir, "selected_threshold.json"),"w") as f:
+
+        json.dump(threshold_info, f, indent=4)
+
+
+    # TEST: final evaluation
+
+    print("\nEvaluating selected threshold on independent test data")
+
+    test_probabilities = model.predict(X_test,verbose=0).ravel()
+
+    test_predictions = (test_probabilities >= selected_threshold).astype("int32")
+
+    tn, fp, fn, tp = confusion_matrix(y_test, test_predictions, labels=[0, 1]).ravel()
+
+    test_precision = precision_score(y_test, test_predictions, zero_division=0)
+
+    test_recall = recall_score(y_test, test_predictions, zero_division=0)
+
+    test_f1 = f1_score(y_test, test_predictions, zero_division=0)
+
+    test_fpr = fp / (fp + tn)
+    test_fnr = fn / (fn + tp)
+
+    print("\nFinal Test Results")
+    print(f"Selected threshold: {selected_threshold:.2f}")
+    print(f"True Positives: {tp}")
+    print(f"True Negatives: {tn}")
+    print(f"False Positives: {fp}")
+    print(f"False Negatives: {fn}")
+    print(f"Precision: {test_precision:.4f}")
+    print(f"Recall: {test_recall:.4f}")
+    print(f"F1-Score: {test_f1:.4f}")
+    print(f"False Positive Rate: {test_fpr:.6f}")
+    print(f"False Negative Rate: {test_fnr:.6f}")
+
+    # Classification report.
+    
+    report = classification_report(y_test, test_predictions, output_dict=True,zero_division=0)
+
+    pd.DataFrame(report).transpose().to_csv(os.path.join(csv_dir,"classification_report.csv"))
+
+    # Confusion matrix
+
+    cm = np.array([
+        [tn, fp],
+        [fn, tp]
+    ])
+
+    pd.DataFrame(cm, index=["Actual Legitimate", "Actual Fraud"], columns=["Predicted Legitimate", "Predicted Fraud"]).to_csv(
+        os.path.join(csv_dir, "confusion_matrix.csv"))
+
+    plt.figure(figsize=(8, 6))
+
+    plt.imshow(cm, interpolation="nearest", cmap ="Blues")
+    plt.title(f"Confusion Matrix (Threshold = {selected_threshold:.2f})",fontsize=14, pad = 15)
+
+    plt.colorbar()
+
+    class_labels = ["Legitimate", "Fraud"]
+
+    plt.xticks([0, 1], class_labels, fontsize=12)
+    plt.yticks([0, 1], class_labels, fontsize=12)
+
+    plt.xlabel("Predicted Class", fontsize=12)
+    plt.ylabel("Actual Class", fontsize=12)
+
+    for i in range(2):
+        for j in range(2):
+
+            text_color = ("white" 
+            if cm[i, j] > cm.max() / 2
+            else "black"
+            )
+
+            plt.text(j, i, format(cm[i, j], ","), ha="center", va="center", fontsize=14, color=text_color, fontweight="bold")
+
+    plt.tight_layout()
+
+    plt.savefig(os.path.join(graph_dir, "confusion_matrix.png"), dpi=300)
+
+    plt.close()
+
+    # Save model in the current Keras format
+
+    h5_model_path = os.path.join(model_dir, "fraud_detection_model.h5")
+    model.save(h5_model_path)
+
+    print("\nModel and evaluation artifacts saved successfully.")
+    print(f"HDF5 model: {h5_model_path}")
+
+    return (model, history, selected_threshold, validation_results)

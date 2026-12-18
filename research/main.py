@@ -1,37 +1,78 @@
-# Main script to run the entire pipeline: data cleaning, data analysis, model building, training, and evaluation.
+#main script to run the entire pipeline for Precision-Recall Threshold Optimization
 
-from data_cleaning import data_cleaning
-from data_analysis import data_analysis
-from feature_engineering import feature_engineering 
+# importing libraries
+
+import os
+import json
+import joblib
+
+from feature_engineering import feature_engineering
 from model import model_training_and_evaluation
+
 
 def run_pipeline():
 
-    """Master entry point script to run the entire biometric fraud detection pipeline."""
+    # Existing cleaned dataset.
 
-    raw_csv_path = '../data/creditcard.csv'
-    clean_csv_path = '../data/creditcard_cleaned.csv'
+    data_path = "../data/creditcard_cleaned.csv"
 
-    # Cleaning raw data and save new CSV
+    # Separate output directory.
 
-    data_cleaning(input_path=raw_csv_path, output_path=clean_csv_path)
+    experiment_dir = "../output"
 
-    # Running analysis and save plots
-    data_analysis(data_path=clean_csv_path, output_dir='../output/graphs')
+    csv_dir = os.path.join(experiment_dir, "csv")
+    graph_dir = os.path.join(experiment_dir, "graphs")
+    model_dir = os.path.join(experiment_dir, "model")
 
-    # Feature engineering and train/test split
-    X_train, X_test, y_train, y_test = feature_engineering(data_path=clean_csv_path)
+    os.makedirs(csv_dir, exist_ok=True)
+    os.makedirs(graph_dir, exist_ok=True)
+    os.makedirs(model_dir, exist_ok=True)
 
-    # Building, training, evaluating, and saving model artifacts
-    model_training_and_evaluation(X_train, 
-                                  X_test, 
-                                  y_train, 
-                                  y_test, 
-                                  csv_dir='../output/csv', 
-                                  graph_dir='../output/graphs', 
-                                  model_dir='../output/model')
+    # Step 1: Feature Engineering
 
-    print(" Pipeline execution completed successfully. All outputs saved in the 'output/model' directory.")
+    print("\nStep 1: Feature Engineering")
 
-if __name__ == '__main__':
+    (X_train, X_val, X_test, y_train, y_val, y_test, scaler, feature_columns) = feature_engineering(data_path=data_path,random_state=42)
+
+    # Save the fitted scaler.
+
+    joblib.dump(scaler, os.path.join(model_dir, "feature_scaler.joblib"))
+
+    # Save feature order for reproducibility.
+
+    with open(os.path.join(model_dir, "feature_columns.json"),
+        "w"
+    ) as f:
+        json.dump(feature_columns, f, indent=4)
+
+    # Step 2: Model Training and Evaluation
+
+    print("\nStep 2: Model Training and Evaluation")
+
+    (model, history, selected_threshold, validation_results ) = model_training_and_evaluation(
+        X_train=X_train,
+        X_val=X_val,
+        X_test=X_test,
+        y_train=y_train,
+        y_val=y_val,
+        y_test=y_test,
+        csv_dir=csv_dir,
+        graph_dir=graph_dir,
+        model_dir=model_dir
+    )
+
+    # Step 3: Experiment Summary
+    #     
+    print(f"Training observations:   {len(X_train):,}")
+    print(f"Validation observations: {len(X_val):,}")
+    print(f"Testing observations:    {len(X_test):,}")
+    print(f"\nSelected threshold: {selected_threshold:.2f}")
+    print("\nOutput directories:")
+    print(f"CSV reports: {csv_dir}")
+    print(f"Graphs:      {graph_dir}")
+    print(f"Model:       {model_dir}")
+    print("\nModel build successfully.")
+
+
+if __name__ == "__main__":
     run_pipeline()

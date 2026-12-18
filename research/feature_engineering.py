@@ -1,49 +1,75 @@
-# Conducting feature engineering on the cleaned dataset for the biometric DID system fraud detection project.
+# conducting feature engineering on the cleaned dataset
 
-# importing libraries
-
-import os
+#importing libraries
 import pandas as pd
-from sklearn.preprocessing import StandardScaler
 from sklearn.model_selection import train_test_split
+from sklearn.preprocessing import StandardScaler
 
-def feature_engineering(data_path='../data/creditcard_cleaned.csv', target_col='Class', test_size=0.2, random_state=42):
-    """
-    Scales 'Amount' and 'Time' features, drops unscaled originals, 
-    and returns stratified train/test split datasets.
-    """
-    print("Feature Engineering & Train/Test Split")
-    if not os.path.exists(data_path):
-        raise FileNotFoundError(f"Cleaned dataset not found at: {data_path}")
+
+def feature_engineering(data_path="../data/creditcard_cleaned.csv", random_state=42):
 
     df = pd.read_csv(data_path)
-    data = df.copy()
 
-    # Scale 'Amount' and 'Time'
+    print(f"Dataset shape: {df.shape}")
+
+    X = df.drop(columns=["Class"])
+    y = df["Class"].astype("int32")
+
+    # Data split: 80% training data, 20% test data.
+
+    X_temp, X_test, y_temp, y_test = train_test_split(X, y, test_size=0.20, stratify=y, random_state=random_state)
+
+    
+    #  From 80% of training data, the proportion for validation is: 64% train, 16% validation, 20% test.
+
+    X_train, X_val, y_train, y_val = train_test_split(X_temp, y_temp, test_size=0.20, stratify=y_temp, random_state=random_state)
+
+    # Fitting the scaler on training observations.
 
     scaler = StandardScaler()
-    data['scaled_amount'] = scaler.fit_transform(data['Amount'].values.reshape(-1, 1))
-    data['scaled_time'] = scaler.fit_transform(data['Time'].values.reshape(-1, 1))
 
-    # Drop raw unscaled columns
+    scale_columns = ["Amount", "Time"]
 
-    data = data.drop(['Amount', 'Time'], axis=1)
+    X_train = X_train.copy()
+    X_val = X_val.copy()
+    X_test = X_test.copy()
 
-    # Separate features and target
+    X_train_scaled = scaler.fit_transform(X_train[scale_columns])
 
-    X = data.drop(target_col, axis=1)
-    y = data[target_col]
+    X_val_scaled = scaler.transform(X_val[scale_columns])
 
-    # Stratified train/test split
+    X_test_scaled = scaler.transform(X_test[scale_columns])
 
-    X_train, X_test, y_train, y_test = train_test_split(
-        X, y, test_size=test_size, random_state=random_state, stratify=y
-    )
+    # Replacing original Amount and Time with scaled versions.
+    
+    scaled_columns = ["scaled_amount", "scaled_time"]
 
-    print(f"Feature set size: {X.shape[1]} columns")
-    print(f"Training Samples: {X_train.shape[0]} | Testing Samples: {X_test.shape[0]}\n")
+    X_train.drop(columns=scale_columns, inplace=True)
+    X_val.drop(columns=scale_columns, inplace=True)
+    X_test.drop(columns=scale_columns, inplace=True)
 
-    return X_train, X_test, y_train, y_test
+    X_train[scaled_columns] = X_train_scaled
+    X_val[scaled_columns] = X_val_scaled
+    X_test[scaled_columns] = X_test_scaled
 
-if __name__ == '__main__':
-    feature_engineering()
+    # Preserving identical feature order across all three datasets.
+    
+    feature_columns = X_train.columns.tolist()
+
+    X_val = X_val[feature_columns]
+    X_test = X_test[feature_columns]
+
+    print("\nData split completed.")
+    print(f"Training observations:   {len(X_train):,}")
+    print(f"Validation observations: {len(X_val):,}")
+    print(f"Testing observations:    {len(X_test):,}")
+
+    print("\nFraud distribution:")
+    print(f"Training:   {y_train.sum():,}")
+    print(f"Validation: {y_val.sum():,}")
+    print(f"Testing:    {y_test.sum():,}")
+
+    print("\nFeature count:", len(feature_columns))
+    print("Training-only scaling completed.")
+
+    return (X_train, X_val, X_test, y_train, y_val, y_test, scaler, feature_columns)
