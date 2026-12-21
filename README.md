@@ -65,35 +65,35 @@ To run biometric_did.py successfully, organize your directory according to the r
 .
 ├── output/
 │   ├── csv/
-│   │   ├── classification_report.csv              # Tabular classification report (4 decimal precision)
-│   │   ├── confusion_matrix.csv                 # Confusion matrix counts
-│   │   ├── training_history.csv                 # Per-epoch training & validation metrics
-│   │   └── validation_threshold_comparison.csv  # Threshold sweep comparison metrics
+│   │   ├── classification_report.csv                  # Tabular classification report (4 decimal precision)
+│   │   ├── confusion_matrix.csv                       # Confusion matrix counts
+│   │   ├── training_history.csv                       # Per-epoch training & validation metrics
+│   │   └── validation_threshold_comparison.csv        # Threshold sweep comparison metrics
 │   ├── graphs/
-│   │   ├── amount_distribution.png              # Log-scale transaction amount KDE
-│   │   ├── class_distribution.png               # Log-scale class count plot with annotations
-│   │   ├── confusion_matrix.png                 # Evaluation heatmap
-│   │   ├── discriminative_features_boxplot.png  # Boxplots for top PCA features (V14, V17, V12, V10)
-│   │   ├── figure_2_stratified_partitioning.png # Stratified train/validation/test split summary
-│   │   ├── time_distribution.png                # Transaction density over time
-│   │   ├── top_correlation_heatmap.png          # Heatmap of top correlated features
-│   │   ├── training_loss.png                    # Training vs. validation loss curve
-│   │   ├── validation_precision_recall_curve.png# Precision-recall curve on validation set
-│   │   └── validation_threshold_tradeoff.png    # Risk threshold vs. precision/recall/FPR tradeoff
+│   │   ├── amount_distribution.png                    # Log-scale transaction amount KDE
+│   │   ├── class_distribution.png                     # Log-scale class count plot with annotations
+│   │   ├── confusion_matrix.png                       # Evaluation heatmap
+│   │   ├── discriminative_features_boxplot.png        # Boxplots for top PCA features (V14, V17, V12, V10)
+│   │   ├── figure_2_stratified_partitioning.png       # Stratified train/validation/test split summary
+│   │   ├── time_distribution.png                      # Transaction density over time
+│   │   ├── top_correlation_heatmap.png                # Heatmap of top correlated features
+│   │   ├── training_loss.png                          # Training vs. validation loss curve
+│   │   ├── validation_precision_recall_curve.png      # Precision-recall curve on validation set
+│   │   └── validation_threshold_tradeoff.png          # Risk threshold vs. precision/recall/FPR tradeoff
 │   └── model/
-│       ├── feature_columns.json                 # Ordered input feature schema
-│       ├── feature_scaler.joblib                # Fitted feature scaler artifact
-│       ├── fraud_detection_model.h5             # Serialized trained Keras neural network model
-│       └── selected_threshold.json              # Chosen classification risk threshold
+│       ├── feature_columns.json                       # Ordered input feature schema
+│       ├── feature_scaler.joblib                      # Fitted feature scaler artifact
+│       ├── fraud_detection_model.h5                   # Serialized trained Keras neural network model
+│       └── selected_threshold.json                    # Chosen classification risk threshold
 ├── research/
-│   ├── data_analysis.py                         # Exploratory data analysis & graph generation module
-│   ├── data_cleaning.py                         # Data cleaning & deduplication module
-│   ├── feature_engineering.py                   # Feature scaling & stratified train/test split module
-│   ├── main.py                                  # Pipeline master entry point script
-│   └── model.py                                 # Keras Neural Network build, train, & evaluation module
+│   ├── data_analysis.py                               # Exploratory data analysis & graph generation module
+│   ├── data_cleaning.py                               # Data cleaning & deduplication module
+│   ├── feature_engineering.py                         # Feature scaling & stratified train/test split module
+│   ├── main.py                                        # Pipeline master entry point script
+│   └── model.py                                       # Keras Neural Network build, train, & evaluation module
 ├── .gitignore
 ├── README.md
-└── requirements.txt                             # Project Python dependencies
+└── requirements.txt                                   # Project Python dependencies
 ```
 ---
 
