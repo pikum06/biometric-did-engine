@@ -61,31 +61,40 @@ The pipeline is orchestrated sequentially by `main.py` across four modular Pytho
 ## Project Directory Structure
 
 To run biometric_did.py successfully, organize your directory according to the relative file paths referenced in the code:
-```
+```text
 .
 ├── output/
 │   ├── csv/
-│   │   └── classification_report.csv            # Tabular classification report (4 decimal precision)
+│   │   ├── classification_report.csv              # Tabular classification report (4 decimal precision)
+│   │   ├── confusion_matrix.csv                 # Confusion matrix counts
+│   │   ├── training_history.csv                 # Per-epoch training & validation metrics
+│   │   └── validation_threshold_comparison.csv  # Threshold sweep comparison metrics
 │   ├── graphs/
-│   │   ├── amount_distribution.png               # Log-scale transaction amount KDE
-│   │   ├── class_distribution.png                # Log-scale class count plot with annotations
-│   │   ├── confusion_matrix.png                  # Evaluation heatmap
-│   │   ├── discriminative_features_boxplot.png   # Boxplots for top PCA features (V14, V17, V12, V10)
-│   │   ├── time_distribution.png                 # Transaction density over time
-│   │   └── top_correlation_heatmap.png           # Heatmap of top correlated features
+│   │   ├── amount_distribution.png              # Log-scale transaction amount KDE
+│   │   ├── class_distribution.png               # Log-scale class count plot with annotations
+│   │   ├── confusion_matrix.png                 # Evaluation heatmap
+│   │   ├── discriminative_features_boxplot.png  # Boxplots for top PCA features (V14, V17, V12, V10)
+│   │   ├── figure_2_stratified_partitioning.png # Stratified train/validation/test split summary
+│   │   ├── time_distribution.png                # Transaction density over time
+│   │   ├── top_correlation_heatmap.png          # Heatmap of top correlated features
+│   │   ├── training_loss.png                    # Training vs. validation loss curve
+│   │   ├── validation_precision_recall_curve.png# Precision-recall curve on validation set
+│   │   └── validation_threshold_tradeoff.png    # Risk threshold vs. precision/recall/FPR tradeoff
 │   └── model/
-│       └── fraud_detection_model.h5             # Serialized trained Keras neural network model
+│       ├── feature_columns.json                 # Ordered input feature schema
+│       ├── feature_scaler.joblib                # Fitted feature scaler artifact
+│       ├── fraud_detection_model.h5             # Serialized trained Keras neural network model
+│       └── selected_threshold.json              # Chosen classification risk threshold
 ├── research/
-│   ├── data_analysis.py                          # Exploratory data analysis & graph generation module
+│   ├── data_analysis.py                         # Exploratory data analysis & graph generation module
 │   ├── data_cleaning.py                         # Data cleaning & deduplication module
-│   ├── feature_engineering.py                    # Feature scaling & stratified train/test split module
-│   ├── main.py                                   # Pipeline master entry point script
-│   └── model.py                                  # Keras Neural Network build, train, & evaluation module
+│   ├── feature_engineering.py                   # Feature scaling & stratified train/test split module
+│   ├── main.py                                  # Pipeline master entry point script
+│   └── model.py                                 # Keras Neural Network build, train, & evaluation module
 ├── .gitignore
 ├── README.md
 └── requirements.txt                             # Project Python dependencies
 ```
-
 ---
 
 ## Dataset & Behavioral Benchmarks
@@ -127,7 +136,15 @@ The AI Behavioral Fraud Engine relies on the **Credit Card Fraud Detection** ben
 
 2. **`data_analysis.py:`** Loads the cleaned CSV and exports 5 high-resolution visualization graphs to `../output/graphs/`.
 
-3. **`feature_engineering.py:`** Fits StandardScaler to Amount and Time features, drops the raw unscaled columns, and performs a stratified 80/20 train/test split.
+3. **`feature_engineering.py:`**
+
+* Applies Z-score standardization to the Amount and Time features.
+  
+* Fits the StandardScaler exclusively on the training data to prevent information leakage from the validation and test sets.
+
+* Performs stratified dataset partitioning into training (64%), validation (16%), and testing (20%) subsets, preserving the original class distribution.
+
+* Returns the transformed feature sets, corresponding target labels, and fitted scaler.
 
 4. **`model.py:`**
 
@@ -137,9 +154,15 @@ The AI Behavioral Fraud Engine relies on the **Credit Card Fraud Detection** ben
 
 * Trains over 10 epochs with a batch size of 2048.
 
-* Predicts test set probabilities and applies an optimized decision threshold of `0.35`.
+* Generates fraud probability estimates on the validation set and evaluates predefined candidate decision thresholds.
 
-* Exports `classification_report.csv` to `../output/csv/`, `confusion_matrix.png` to `../output/graphs/`, and saves the compiled model `fraud_detection_model.h5` to `../output/model/`. 
+* Selects the operating threshold using validation-set performance, without using the held-out test set for threshold selection.
+
+* Applies the selected threshold to the test-set probability predictions and evaluates the model on previously unseen transactions.
+
+* Exports the classification report, confusion matrix, threshold comparison results, and training history to the appropriate output directories.
+
+* Saves the trained neural network and associated model artifacts for subsequent use.
 
 ---
 
@@ -179,7 +202,27 @@ Comparative boxplots analyzing the distribution of the four most discriminative 
 
 ![Neural Network Model Confusion Matrix](output/graphs/confusion_matrix.png)
 
-Confusion matrix heatmap evaluating neural network predictions on the held-out 20% test dataset (56,746 samples) at an optimized decision threshold of $T_{\text{risk}} = 0.20$. The model achieves 56,641 True Negatives and 68 True Positives (detecting 71.6% of unique fraud cases) while keeping False Positives constrained to 10 as shown in the above figure.
+Confusion matrix heatmap evaluating neural network predictions on the held-out 20% test dataset (56,746 samples) at an optimized decision threshold of $T_{\text{risk}} = 0.20$. The model correctly identifies 56,640 legitimate transactions (True Negatives) and 69 fraudulent transactions (True Positives), while producing 11 False Positives and 26 False Negatives. This corresponds to a fraud-class recall of 72.63% and precision of 86.25%, with a false-positive rate of approximately 0.0194%.
+
+7. **training_loss.png**
+
+![Training Loss of the Model](output/graphs/training_loss.png)
+
+The model demonstrates a substantial reduction in both training and validation loss during the initial epochs, followed by a gradual convergence as training progresses. The training loss decreases from approximately 0.296 to below 0.005, while the validation loss declines from approximately 0.065 to 0.003. The consistently low validation loss and the absence of an upward divergence from the training loss indicate stable learning behavior and no apparent evidence of substantial overfitting during the observed training period.
+
+8. **validation_precision_recall_curve.png**
+
+![Validation of Precision recall curve](output/graphs/validation_precision_recall_curve.png)
+
+The model achieves an Average Precision (AP) of 0.7934, indicating its ability to distinguish fraudulent transactions from legitimate ones across different classification thresholds. Precision remains relatively high across a substantial portion of the recall range before declining as recall approaches its upper limit. This behavior reflects the inherent trade-off between identifying a larger proportion of fraudulent transactions and limiting false-positive classifications. The validation precision–recall curve provides complementary evidence for evaluating the model's discrimination performance and selecting an appropriate operating threshold.
+
+9. **validation_threshold_tradeoff.png**
+
+![Threshold Trade-off of validation](output/graphs/validation_threshold_tradeoff.png)
+
+The results illustrate the trade-off between precision and recall as the decision threshold increases. At lower thresholds (0.10–0.20), the model maintains a recall of approximately 82.9%, with precision of approximately 85.1%. As the threshold increases, precision generally improves while recall gradually declines. At a threshold of 0.60, precision reaches 90.0%, whereas recall decreases to 71.1%.
+
+The dashed reference line indicates the minimum precision requirement of 85%. The threshold comparison provides a basis for selecting an operating point that balances the identification of fraudulent transactions against the generation of false-positive alerts. Threshold selection is performed using validation data, with final model performance assessed independently on the held-out test dataset.
 
 ---
 
