@@ -67,7 +67,10 @@ To run biometric_did.py successfully, organize your directory according to the r
 │   ├── csv/
 │   │   ├── classification_report.csv                  # Tabular classification report (4 decimal precision)
 │   │   ├── confusion_matrix.csv                       # Confusion matrix counts
+│   │   ├── test_cost_summary.csv                      # Test-set cost evaluation summary
 │   │   ├── training_history.csv                       # Per-epoch training & validation metrics
+│   │   ├── validation_cost_optima.csv                 # Optimal thresholds under cost objectives
+│   │   ├── validation_cost_sensitivity.csv            # Cost-sensitivity sweep across thresholds
 │   │   └── validation_threshold_comparison.csv        # Threshold sweep comparison metrics
 │   ├── graphs/
 │   │   ├── amount_distribution.png                    # Log-scale transaction amount KDE
@@ -78,6 +81,7 @@ To run biometric_did.py successfully, organize your directory according to the r
 │   │   ├── time_distribution.png                      # Transaction density over time
 │   │   ├── top_correlation_heatmap.png                # Heatmap of top correlated features
 │   │   ├── training_loss.png                          # Training vs. validation loss curve
+│   │   ├── validation_cost_sensitivity.png            # Validation cost sensitivity across thresholds
 │   │   ├── validation_precision_recall_curve.png      # Precision-recall curve on validation set
 │   │   └── validation_threshold_tradeoff.png          # Risk threshold vs. precision/recall/FPR tradeoff
 │   └── model/
@@ -95,6 +99,7 @@ To run biometric_did.py successfully, organize your directory according to the r
 ├── README.md
 └── requirements.txt                                   # Project Python dependencies
 ```
+
 ---
 
 ## Dataset & Behavioral Benchmarks
