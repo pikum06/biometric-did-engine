@@ -26,7 +26,7 @@ The pipeline is orchestrated sequentially by `main.py` across four modular Pytho
             ▼
 ┌───────────────────────┐
 │ feature_engineering.py│ ──► StandardScales 'Amount' & 'Time', drops raw columns,
-└───────────────────────┘     performs stratified 80/20 train/test split
+└───────────────────────┘     performs stratified 64/16/20 train/val/test split
             │
             ▼
 ┌───────────────────────┐
@@ -228,6 +228,16 @@ The model achieves an Average Precision (AP) of 0.7934, indicating its ability t
 The results illustrate the trade-off between precision and recall as the decision threshold increases. At lower thresholds (0.10–0.20), the model maintains a recall of approximately 82.9%, with precision of approximately 85.1%. As the threshold increases, precision generally improves while recall gradually declines. At a threshold of 0.60, precision reaches 90.0%, whereas recall decreases to 71.1%.
 
 The dashed reference line indicates the minimum precision requirement of 85%. The threshold comparison provides a basis for selecting an operating point that balances the identification of fraudulent transactions against the generation of false-positive alerts. Threshold selection is performed using validation data, with final model performance assessed independently on the held-out test dataset.
+
+10. **validation_cost_Sensititvity.png**
+
+![Validation Cost Sensitivity Across Decision Thresholds](output/graphs/validation_cost_sensitivity.png)
+
+Evaluates total weighted classification cost $\mathrm{Cost}(T) = C_{\mathrm{FN}} \cdot \mathrm{FN}(T) + C_{\mathrm{FP}} \cdot \mathrm{FP}(T)$ across candidate thresholds $T \in [0.1, 0.6]$ under four assumed false-negative-to-false-positive cost ratios (**1:1**, **5:1**, **10:1**, and **20:1**):
+
+- **Flat operating band (0.1–0.5):** Cost stays nearly flat across all four curves, indicating low threshold sensitivity in this range.
+- **Sharp penalty above 0.5:** Raising the threshold to **0.55–0.60** causes costs to jump—most visibly for **20:1** (rising from roughly ~290 at 0.5 to ~445 at 0.6) and **10:1** (from ~150 to ~225)—as missed frauds (FNs) dominate.
+- **Takeaway for threshold selection:** Keeping $T \le 0.50$ avoids steep FN cost escalation under high-asymmetry fraud scenarios, supporting a conservative risk gate (e.g., $T_{\text{risk}} = 0.20$ in the cost model or $0.30$ in the step-up pipeline).
 
 ---
 
