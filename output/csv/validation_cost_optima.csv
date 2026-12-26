@@ -1,0 +1,5 @@
+Cost_Ratio_FN_to_FP,Threshold,FP,FN,Total_Weighted_Cost,Cost_per_1000_transactions
+1,0.55,7,16,23,0.5067
+5,0.2,11,13,76,1.6742
+10,0.2,11,13,141,3.1060
+20,0.2,11,13,271,5.9697

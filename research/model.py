@@ -17,6 +17,11 @@ MINIMUM_PRECISION = 0.85
 
 CANDIDATE_THRESHOLDS = np.round(np.arange(0.10, 0.601, 0.05),2)
 
+#  relative cost scenarios.
+# False-positive cost is normalized to 1 unit.
+COST_RATIOS = [1, 5, 10, 20]
+FALSE_POSITIVE_COST = 1.0
+
 
 def build_model(input_dim):
 
@@ -147,6 +152,115 @@ def save_threshold_plot(results, graph_dir):
 
     plt.close()
 
+def evaluate_cost_sensitivity(validation_results, validation_size, csv_dir, graph_dir):
+
+    cost_records = []
+
+    for ratio in COST_RATIOS:
+
+        for _, row in validation_results.iterrows():
+
+            fp = int(row["FP"])
+            fn = int(row["FN"])
+
+            total_cost = (
+                FALSE_POSITIVE_COST * fp
+                + ratio * fn
+            )
+
+            cost_records.append({
+                "Cost_Ratio_FN_to_FP": ratio,
+                "Threshold": row["Threshold"],
+                "FP": fp,
+                "FN": fn,
+                "Total_Weighted_Cost": total_cost,
+                "Cost_per_1000_transactions":
+                    total_cost / validation_size * 1000
+            })
+
+    cost_df = pd.DataFrame(cost_records)
+
+    cost_df.to_csv(
+        os.path.join(csv_dir, "validation_cost_sensitivity.csv"),
+        index=False
+    )
+
+    # Identify the minimum-cost threshold for each scenario.
+    optimal_rows = (
+        cost_df.sort_values(
+            by=[
+                "Cost_Ratio_FN_to_FP",
+                "Total_Weighted_Cost",
+                "Threshold"
+            ], ascending=[True, True, False]
+            ).drop_duplicates(subset=["Cost_Ratio_FN_to_FP"], keep="first").reset_index(drop=True))
+
+    optimal_rows.to_csv(
+        os.path.join(csv_dir, "validation_cost_optima.csv"),
+        index=False
+    )
+
+    # Plot validation cost against decision threshold.
+    plt.figure(figsize=(9, 6))
+
+    for ratio in COST_RATIOS:
+
+        subset = cost_df[
+            cost_df["Cost_Ratio_FN_to_FP"] == ratio
+        ]
+
+        plt.plot(
+            subset["Threshold"],
+            subset["Total_Weighted_Cost"],
+            marker="o",
+            label=f"FN:FP cost ratio = {ratio}:1"
+        )
+
+    plt.xlabel("Decision Threshold")
+    plt.ylabel("Total Weighted Classification Cost")
+    plt.title("Validation Cost Sensitivity Across Decision Thresholds")
+
+    plt.legend()
+    plt.grid(alpha=0.3)
+    plt.tight_layout()
+
+    plt.savefig(
+        os.path.join(graph_dir, "validation_cost_sensitivity.png"),
+        dpi=300
+    )
+
+    plt.close()
+
+    return cost_df, optimal_rows
+
+
+def save_test_cost_summary(fp, fn, selected_threshold, test_size, csv_dir):
+    records = []
+    for ratio in COST_RATIOS:
+        total_cost = (
+            FALSE_POSITIVE_COST * fp
+            + ratio * fn
+        )
+
+        records.append({
+            "Selected_Threshold": selected_threshold,
+            "Cost_Ratio_FN_to_FP": ratio,
+            "False_Positives": fp,
+            "False_Negatives": fn,
+            "Total_Weighted_Cost": total_cost,
+            "Cost_per_1000_transactions":
+                total_cost / test_size * 1000
+        })
+
+    cost_summary = pd.DataFrame(records)
+
+    cost_summary.to_csv(
+        os.path.join(csv_dir, "test_cost_summary.csv"),
+        index=False
+    )
+
+    return cost_summary    
+
 
 def model_training_and_evaluation(X_train, X_val, X_test, y_train, y_val, y_test, csv_dir, graph_dir, model_dir):
 
@@ -223,6 +337,17 @@ def model_training_and_evaluation(X_train, X_val, X_test, y_train, y_val, y_test
     print("Validation precision:",f"{eligible_results.iloc[0]['Precision']:.4f}")
     print("Validation recall:", f"{eligible_results.iloc[0]['Recall']:.4f}")
 
+    # Cost-sensitive validation analysis.
+    cost_results, cost_optima = evaluate_cost_sensitivity(
+        validation_results=validation_results,
+        validation_size=len(y_val),
+        csv_dir=csv_dir,
+        graph_dir=graph_dir
+    )
+
+    print("\nCost-sensitive validation analysis:")
+    print(cost_optima.to_string(index=False))
+
     # Save validation precision-recall analysis.
 
     average_precision = save_precision_recall_curve(y_val, validation_probabilities, graph_dir)
@@ -265,6 +390,18 @@ def model_training_and_evaluation(X_train, X_val, X_test, y_train, y_val, y_test
 
     test_fpr = fp / (fp + tn)
     test_fnr = fn / (fn + tp)
+
+    # Cost-sensitive evaluation on the independent test set.
+    test_cost_summary = save_test_cost_summary(
+        fp=fp,
+        fn=fn,
+        selected_threshold=selected_threshold,
+        test_size=len(y_test),
+        csv_dir=csv_dir
+    )
+
+    print("\nTest cost sensitivity:")
+    print(test_cost_summary.to_string(index=False))
 
     print("\nFinal Test Results")
     print(f"Selected threshold: {selected_threshold:.2f}")

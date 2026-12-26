@@ -1,0 +1,5 @@
+Selected_Threshold,Cost_Ratio_FN_to_FP,False_Positives,False_Negatives,Total_Weighted_Cost,Cost_per_1000_transactions
+0.2,1,11,26,37.0,0.6520283367990696
+0.2,5,11,26,141.0,2.4847566348288868
+0.2,10,11,26,271.0,4.775667007366158
+0.2,20,11,26,531.0,9.3574877524407
