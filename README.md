@@ -2,7 +2,7 @@
 
 ---
 
-A modular machine learning pipeline built to detect fraudulent credit card transactions for the Biometric DID System. The pipeline automates data cleaning, exploratory data analysis (EDA), feature engineering, and neural network model training with targeted evaluation thresholding.
+A modular machine learning pipeline built to detect fraudulent credit card transactions for the Biometric DID System. It incorporates data deduplication, exploratory data analysis (EDA), leakage-aware feature engineering, neural network training, validation-based decision-threshold optimization, and cost-sensitive evaluation.
 
 ---
 
@@ -163,9 +163,13 @@ The AI Behavioral Fraud Engine relies on the **Credit Card Fraud Detection** ben
 
 * Selects the operating threshold using validation-set performance, without using the held-out test set for threshold selection.
 
+* Conducts cost-sensitive validation analysis under four hypothetical false-negative-to-false-positive cost ratios: 1:1, 5:1, 10:1, and 20:1.
+
 * Applies the selected threshold to the test-set probability predictions and evaluates the model on previously unseen transactions.
 
-* Exports the classification report, confusion matrix, threshold comparison results, and training history to the appropriate output directories.
+* Generates a classification report, confusion matrix, validation precision–recall curve, threshold comparison plot, cost-sensitivity analysis, and training-history visualizations.
+
+* Exports evaluation metrics, threshold comparison results, cost-sensitivity results, and other experimental outputs to the appropriate directories.
 
 * Saves the trained neural network and associated model artifacts for subsequent use.
 
